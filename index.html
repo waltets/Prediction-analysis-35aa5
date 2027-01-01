@@ -91,14 +91,16 @@ function getFew(day,target,count){target=target*1.15;
 let per=Math.pow(target,1/count),cands=[];
 const SAFE={"1X & Over 1.5":0,"X2 & Over 1.5":0,"1X & Under 3.5":2,"X2 & Under 3.5":2,"Home Win & Over 1.5":4,"Away Win & Over 1.5":4,"BTTS & Over 1.5":5,"Home Win & Under 3.5":6,"Away Win & Under 3.5":6,"1X & BTTS":8,"X2 & BTTS":8,"BTTS & Under 4.5":8,"Home Win & BTTS":14,"Away Win & BTTS":14,"BTTS & Over 2.5":15,"Home Win & Over 2.5":16,"Away Win & Over 2.5":16};
 all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day).forEach(m=>{
-let pool=m.pred.mkts.filter(x=>x.odd>=per*0.80&&x.odd<=per*1.30&&x.name!="Draw");
+let pool=m.pred.mkts.filter(x=>x.odd>=per*0.90&&x.odd<=per*1.12&&x.name!="Draw");
 let combo=pool.filter(x=>x.name.includes("&"));
 let use=per>=1.35&&combo.length?combo:pool;
-let c=use.sort((a,b)=>(b.prob-(SAFE[b.name]||10))-(a.prob-(SAFE[a.name]||10)))[0];
-if(c)cands.push({m,c,score:(SAFE[c.name]||10)-c.prob+Math.abs(Math.log(c.odd/per))*60-(m.pred.real?15:0)})});
+let c=use.sort((a,b)=>(b.prob-(SAFE[b.name]||10)-Math.abs(Math.log(b.odd/per))*250)-(a.prob-(SAFE[a.name]||10)-Math.abs(Math.log(a.odd/per))*250))[0];
+if(c)cands.push({m,c,score:(SAFE[c.name]||10)-c.prob+Math.abs(Math.log(c.odd/per))*250-(m.pred.real?15:0)})});
 cands.sort((a,b)=>a.score-b.score);
 let picks=cands.slice(0,count),total=1;
 picks.forEach(p=>total*=p.c.odd);
+let used=new Set(picks.map(p=>p.m.id));
+for(let p of cands){if(total>=target)break;if(!used.has(p.m.id)&&p.c.prob>=62){picks.push(p);used.add(p.m.id);total*=p.c.odd}}
 picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));
 return{picks,total:total.toFixed(2)}}
 function getEarly(day){let pool=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day).sort((a,b)=>new Date(a.time)-new Date(b.time)),picks=[],total=1;for(let m of pool){if(total>=23)break;let c=m.pred.mkts.filter(x=>x.prob>=62&&x.odd>=1.30&&x.odd<=1.75).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});total*=c.odd}}return{picks,total:total.toFixed(2)}}
