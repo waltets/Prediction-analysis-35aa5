@@ -14,7 +14,17 @@ let PINS={2:localStorage.pin2||"2002",3:localStorage.pin3||"3103",4:localStorage
 const PRICES={2:2000,3:3000,4:4000,5:5000,6:6000,10:10000};
 const CATS={early:["⚡ Early Kickoff 20",10000],vip2:["2+ Odds VIP",3000],vvip:["Special VVIP",10000],mid:["Midnight VIP",5000],combo:["All Combination",10000],aka:["AKATAMBULA 50+",20000],low2:["Odd 2 (Low Stake)",3000],low4:["Odd 4 (Low Stake)",5000],low10:["Odd 10 (Low Stake)",10000],low60:["Odd 60 (Low Stake)",20000]};
 const TARGETS={early:20,vip2:2.2,vvip:3,mid:3,combo:10,aka:50,low2:2,low4:4,low10:10,low60:60};
-const LIDS=new Set([39,40,41,42,43,140,141,135,136,78,79,80,61,62,88,89,94,95,203,204,144,179,180,218,207,119,103,113,106,345,210,197,2,3,848,1,6,253,262,71,72,128,239,98,292,188,307,308,288,233,200,332,570,276,567,705,701,702,703,704,706,707,708,709,710,711,712,713,714,715,716,717,718,719,720]);
+const LIDS=new Set([39,40,41,42,43,140,141,135,136,78,79,80,61,62,88,89,94,95,203,204,144,179,180,218,207,119,103,113,106,345,210,197,2,3,848,1,6,253,262,71,72,128,239,98,292,188,307,308,288,233,200,332,570,276,567,705]);
+const SAFE={"1X & Over 1.5":0,"X2 & Over 1.5":0,"BTTS & Over 1.5":1,"1X & Under 3.5":2,"X2 & Under 3.5":2,"Home Win & Over 1.5":3,"Away Win & Over 1.5":3,"1X & BTTS":5,"X2 & BTTS":5,"Home Win & Under 3.5":6,"Away Win & Under 3.5":6,"BTTS & Under 4.5":7,"BTTS Yes":8,"Over 2.5":9,"Home Win & BTTS":11,"Away Win & BTTS":11,"BTTS & Over 2.5":12,"Home Win & Over 2.5":13,"Away Win & Over 2.5":13};
+function pickM(m,minP,lo,hi,mk){
+let pool=m.pred.mkts.filter(x=>x.prob>=minP&&x.odd>=lo&&x.odd<=hi&&x.name!="Draw");
+if(!pool.length)return null;
+let combo=pool.filter(x=>x.name.includes("&"));
+let use=combo.length?combo:pool;
+return use.sort((a,b)=>{
+let sa=a.prob-(SAFE[a.name]??10)+(a.name.includes("&")?12:-8)-((mk&&mk[a.name])||0)*7;
+let sb=b.prob-(SAFE[b.name]??10)+(b.name.includes("&")?12:-8)-((mk&&mk[b.name])||0)*7;
+return sb-sa})[0]}
 const pad=n=>String(n).padStart(2,"0"),ld=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()),dayStr=o=>{let d=new Date();d.setDate(d.getDate()+o);return ld(d)},fmt=o=>{let d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())},dl=o=>["Today","Tomorrow","Next Tomorrow"][o]||("Day +"+o);
 function drawTabs(){tabs.innerHTML=[0,1,2].map(o=>`<button class="${dayOff==o&&mode=="day"&&cat!="aka"?"on":""}" onclick="setDay(${o})">${dl(o)}</button>`).join("")+[[2,"Odd 2 🔒"],[3,"Odd 3 ⭐"],[4,"Odd 4 ⭐"],[5,"Odd 5 👑"],[6,"Odd 6 👑"],[10,"Odd 10 👑"]].map(x=>`<button class="${oddT==x[0]&&!cat&&mode=="day"?"on":""}" onclick="setOdd(${x[0]})">${x[1]} - UGX ${PRICES[x[0]].toLocaleString()}</button>`).join("")+Object.keys(CATS).map(k=>`<button class="${cat==k?"on":""}" onclick="setCat('${k}')">${k=="aka"?"🧳 ":""}${CATS[k][0]} - UGX ${CATS[k][1].toLocaleString()}</button>`).join("")+`<button onclick="enableNotif()">🔔 Notifications</button><button onclick="setMode('live')">🔴 Live</button><button onclick="setMode('fin')">✅ Finished</button><button onclick="openHist()">📊 History + Accuracy</button><button onclick="setMode('premium')">⭐ Premium</button><button onclick="setMode('contact')">📞 Contact Us</button><button onclick="setMode('privacy')">🔒 Privacy</button><button onclick="setMode('settings')">⚙️ Settings</button><button onclick="owner()">🔑 Owner</button>`}
 async function enableNotif(){if(!("Notification" in window))return alert("Install ABEKO first.");let p=await Notification.requestPermission();if(p=="granted"){notify("🔥 ABEKO Notifications ON","Today's picks are ready");localStorage.notifDay=dayStr(0)}else alert("Tap Allow")}
@@ -84,50 +94,48 @@ setInterval(()=>{if(dayStr(0)!=todayKey){all=[];dayOff=0;akaLoaded=false;histLoa
 function check1(t,h,a){let s=h+a;let r={"Home Win":h>a,"Draw":h==a,"Away Win":a>h,"1X":h>=a,"X2":a>=h,"12":h!=a,"BTTS Yes":h>0&&a>0,"BTTS No":!h||!a}[t];return r!==undefined?r:t.startsWith("Over")?s>+t.split(" ")[1]:s<+t.split(" ")[1]}
 function check(t,h,a){return t.split(" & ").every(x=>check1(x,h,a))}
 function card(m,p,locked){p=p||m.pred;let st=m.state=="in"?"🔴 Live":m.state!="post"?"Pending":check(p.name,m.hs,m.as)?'<span class="won">Won ✅</span>':'<span class="lost">Lost ❌</span>';return `<div class="card"><div class="top"><div class="league">${m.league}</div><b>⚽ ${new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</b></div><div class="teams"><div class="team">${m.hl?`<img src="${m.hl}">`:""}<span>${m.home}</span></div><div>vs</div><div class="team away"><span>${m.away}</span>${m.al?`<img src="${m.al}">`:""}</div></div><div class="${locked?"lock":""}"><div class="bot"><div><small>Pick ${m.pred.real?"⭐":""}</small><div class="pick">${locked?"🔒":p.name}</div></div><div><small>Status</small>${st}</div><div><small>Score</small><b>${m.state=="pre"?"- : -":m.hs+" : "+m.as}</b></div><div><small>Odds</small><div class="odds">${locked?"🔒":p.odd.toFixed(2)}</div></div></div></div></div>`}
-function acc(t,day,ex,filter,minP){t=t*1.15;let pool=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day&&!ex.has(m.id)&&(!filter||filter(m))).sort((a,b)=>(b.pred.real?1000:0)+b.pred.prob-((a.pred.real?1000:0)+a.pred.prob)),picks=[],total=1,used=new Set();
-for(let m of pool){if(total*1.35>=t)break;let c=m.pred.mkts.filter(x=>x.prob>=(minP||62)&&x.odd>=1.25&&x.odd<=1.70).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});used.add(m.id);total*=c.odd}}
-let need=t/total,best=null;for(let m of pool){if(used.has(m.id))continue;for(let c of m.pred.mkts){if(c.prob<(t>=4.6?55:50)||c.odd<1.12||c.odd>2.40)continue;let score=Math.abs(c.odd-need)*3+(100-c.prob)/100;if(!best||score<best.score)best={m,c,score}}}
+function acc(t,day,ex,filter,minP){t=t*1.15;let pool=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day&&!ex.has(m.id)&&(!filter||filter(m))).sort((a,b)=>(b.pred.real?1000:0)+b.pred.prob-((a.pred.real?1000:0)+a.pred.prob)),picks=[],total=1,used=new Set(),mk={};
+for(let m of pool){if(total*1.35>=t)break;let c=pickM(m,minP||58,1.25,1.85,mk);if(c){picks.push({m,c});used.add(m.id);mk[c.name]=(mk[c.name]||0)+1;total*=c.odd}}
+let need=t/total,best=null;for(let m of pool){if(used.has(m.id))continue;for(let c of m.pred.mkts){if(c.prob<50||c.odd<1.12||c.odd>2.40)continue;let score=Math.abs(c.odd-need)*3+(100-c.prob)/100-(c.name.includes("&")?0.3:0);if(!best||score<best.score)best={m,c,score}}}
 if(best&&need>1.08){picks.push(best);total*=best.c.odd;used.add(best.m.id)}
 if(total<t){
 let pool2=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day&&!used.has(m.id)&&(!filter||filter(m))).sort((a,b)=>b.pred.prob-a.pred.prob);
-for(let m of pool2){if(total>=t)break;let c=m.pred.mkts.filter(x=>x.prob>=55&&x.odd>=1.20&&x.odd<=1.90).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});used.add(m.id);total*=c.odd}}
+for(let m of pool2){if(total>=t)break;let c=pickM(m,52,1.20,1.95,mk);if(c){picks.push({m,c});used.add(m.id);mk[c.name]=(mk[c.name]||0)+1;total*=c.odd}}
 }
 return{picks,total:total.toFixed(2)}}
 function getFew(day,target,count){target=target*1.15;
 let per=Math.pow(target,1/count),cands=[];
-const SAFE={"1X & Over 1.5":0,"X2 & Over 1.5":0,"1X & Under 3.5":2,"X2 & Under 3.5":2,"Home Win & Over 1.5":4,"Away Win & Over 1.5":4,"BTTS & Over 1.5":5,"Home Win & Under 3.5":6,"Away Win & Under 3.5":6,"1X & BTTS":8,"X2 & BTTS":8,"BTTS & Under 4.5":8,"Home Win & BTTS":14,"Away Win & BTTS":14,"BTTS & Over 2.5":15,"Home Win & Over 2.5":16,"Away Win & Over 2.5":16};
 all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day).forEach(m=>{
 let pool=m.pred.mkts.filter(x=>x.odd>=per*0.90&&x.odd<=per*1.12&&x.name!="Draw");
 let combo=pool.filter(x=>x.name.includes("&"));
-let use=per>=1.35&&combo.length?combo:pool;
+let use=combo.length?combo:pool;
 let c=use.sort((a,b)=>(b.prob-(SAFE[b.name]||10)-Math.abs(Math.log(b.odd/per))*250)-(a.prob-(SAFE[a.name]||10)-Math.abs(Math.log(a.odd/per))*250))[0];
 if(c)cands.push({m,c,score:(SAFE[c.name]||10)-c.prob+Math.abs(Math.log(c.odd/per))*250-(m.pred.real?15:0)})});
 cands.sort((a,b)=>a.score-b.score);
-let picks=cands.slice(0,count),total=1;
-picks.forEach(p=>total*=p.c.odd);
-let used=new Set(picks.map(p=>p.m.id));
-for(let p of cands){if(total>=target)break;if(!used.has(p.m.id)&&p.c.prob>=55){picks.push(p);used.add(p.m.id);total*=p.c.odd}}
+let picks=[],total=1,used=new Set(),mk={};
+for(let p of cands){if(picks.length>=count)break;if((mk[p.c.name]||0)>=2&&cands.length>count+3)continue;picks.push(p);used.add(p.m.id);mk[p.c.name]=(mk[p.c.name]||0)+1;total*=p.c.odd}
+for(let p of cands){if(total>=target)break;if(!used.has(p.m.id)&&p.c.prob>=52){picks.push(p);used.add(p.m.id);total*=p.c.odd}}
 picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));
 return{picks,total:total.toFixed(2)}}
 function buildBig(days,target,minP,maxOdd){
-let picks=[],total=1,used=new Set();
+let picks=[],total=1,used=new Set(),mk={};
 let pool=all.filter(m=>m.state=="pre"&&days.includes(m.day)).sort((a,b)=>(b.pred.real?1000:0)+b.pred.prob-((a.pred.real?1000:0)+a.pred.prob));
-for(let pass of[[minP,1.30,maxOdd],[55,1.20,1.90],[50,1.15,2.10]]){
+for(let pass of[[minP,1.30,maxOdd],[52,1.20,1.95],[48,1.15,2.20]]){
 for(let m of pool){if(total>=target)break;if(used.has(m.id))continue;
-let c=m.pred.mkts.filter(x=>x.prob>=pass[0]&&x.odd>=pass[1]&&x.odd<=pass[2]).sort((a,b)=>b.prob-a.prob)[0];
-if(c){picks.push({m,c});used.add(m.id);total*=c.odd}}}
+let c=pickM(m,pass[0],pass[1],pass[2],mk);
+if(c){picks.push({m,c});used.add(m.id);mk[c.name]=(mk[c.name]||0)+1;total*=c.odd}}}
 picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));
 return{picks,total:total.toFixed(2)}}
-function getEarly(day){let a=buildBig([day],23,62,1.75);a.picks.sort((x,y)=>new Date(x.m.time)-new Date(y.m.time));return a}
-function getAka(){let days=[0,1,2,3,4,5,6].map(o=>dayStr(o));return buildBig(days,57.5,60,1.70)}
+function getEarly(day){return buildBig([day],23,58,1.85)}
+function getAka(){let days=[0,1,2,3,4,5,6].map(o=>dayStr(o));return buildBig(days,57.5,56,1.85)}
 function cashBox(a){let stake=+(localStorage.stake||1000),won=0,pend=0,lost=0,pendProb=1;a.picks.forEach(p=>{if(p.m.state=="post"){if(check(p.c.name,p.m.hs,p.m.as))won++;else lost++}else{pend++;pendProb*=p.c.prob/100}});let potential=Math.round(stake*a.total),cash=lost?0:Math.round(potential*pendProb*0.90);return `<div class="cash"><b>💰 CASH OUT</b><p>✅ ${won} ⏳ ${pend} ❌ ${lost}</p><label>Stake (UGX)</label><input type="number" value="${stake}" onchange="localStorage.stake=this.value;render()"><p>Potential: <b>UGX ${potential.toLocaleString()}</b></p><h2 style="color:#16a34a">Cash Out: UGX ${cash.toLocaleString()}</h2></div>`}
-function getSlip(t,day){let ex=new Set(),res;for(let c of[2,3,4,5,6,10]){let a=acc(c,day,ex,null,c>=4?68:62);a.picks.forEach(p=>ex.add(p.m.id));if(c==t)res=a}return res}
+function getSlip(t,day){let ex=new Set(),res;for(let c of[2,3,4,5,6,10]){let a=acc(c,day,ex,null,c>=4?62:58);a.picks.forEach(p=>ex.add(p.m.id));if(c==t)res=a}return res}
 function getCat(day,c){c=c||cat;if(c=="early")return getEarly(day);if(c=="aka")return getAka();
 if(c=="low2")return getFew(day,2,1);if(c=="low4")return getFew(day,4,2);
 if(c=="low10")return getFew(day,10,6);if(c=="low60")return getFew(day,60,25);
 if(c=="combo"){let ex=new Set(),picks=[],total=1;[2,3,4,5].forEach(t=>{let a=getSlip(t,day);a.picks.forEach(p=>{if(!ex.has(p.m.id)){ex.add(p.m.id);picks.push(p);total*=p.c.odd}})});return{picks,total:total.toFixed(2)}}
 let ex=new Set();getSlip(2,day).picks.forEach(p=>ex.add(p.m.id));
-if(c=="vip2")return acc(2.2,day,ex);if(c=="vvip")return acc(3,day,new Set(),null,70);
+if(c=="vip2")return acc(2.2,day,ex);if(c=="vvip")return acc(3,day,new Set(),null,64);
 if(c=="mid")return acc(3,day,new Set(),m=>{let h=new Date(m.time).getHours();return h>=22||h<6});
 return acc(2,day,ex)}
 function histItems(){let items=[2,3,4,5,6,10].map(t=>({name:"Odd "+t,get:d=>getSlip(t,d)}));
