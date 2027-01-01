@@ -8,11 +8,13 @@
 <button class="wa" onclick="location.href='https://wa.me/'+WA">💬</button>
 <div class="nav"><button onclick="setOdd(2)"><span>🔒</span>ODD 2</button><button onclick="setCat('early')"><span>⚡</span>EARLY 20</button><button onclick="setCat('aka')"><span>🧳</span>AKATAMBULA</button><button onclick="setMode('contact')"><span>📞</span>CONTACT</button></div>
 <script>
+const API_KEY="PASTE_NEW_KEY_HERE";
 const NL=String.fromCharCode(10),START="20270101";let WA=localStorage.cfgWA||"256752077397";
-let PINS={2:localStorage.pin2||"2002",3:localStorage.pin3||"3103",4:localStorage.pin4||"4104",5:localStorage.pin5||"5105",6:localStorage.pin6||"6106",10:localStorage.pin10||"1010",vip2:localStorage.pinvip2||"2202",vvip:localStorage.pinvvip||"7777",mid:localStorage.pinmid||"2400",combo:localStorage.pincombo||"9999",aka:localStorage.pinaka||"5050",early:localStorage.pinearly||"2020",low2:localStorage.pinlow2||"1202",low4:localStorage.pinlow4||"2404",low10:localStorage.pinlow10||"6010",low60:localStorage.pinlow60||"2560"},all=[],mode="day",dayOff=0,oddT=2,cat="",slip="",isOwner=sessionStorage.owner=="1",todayKey="",akaLoaded=false,histLoaded=false,allowPast=false,loading=true;
+let PINS={2:localStorage.pin2||"2002",3:localStorage.pin3||"3103",4:localStorage.pin4||"4104",5:localStorage.pin5||"5105",6:localStorage.pin6||"6106",10:localStorage.pin10||"1010",vip2:localStorage.pinvip2||"2202",vvip:localStorage.pinvvip||"7777",mid:localStorage.pinmid||"2400",combo:localStorage.pincombo||"9999",aka:localStorage.pinaka||"5050",early:localStorage.pinearly||"2020",low2:localStorage.pinlow2||"1202",low4:localStorage.pinlow4||"2404",low10:localStorage.pinlow10||"6010",low60:localStorage.pinlow60||"2560"},all=[],mode="day",dayOff=0,oddT=2,cat="",slip="",isOwner=sessionStorage.owner=="1",todayKey="",akaLoaded=false,histLoaded=false,allowPast=false,loading=true,apiErr="";
 const PRICES={2:2000,3:3000,4:4000,5:5000,6:6000,10:10000};
 const CATS={early:["⚡ Early Kickoff 20",10000],vip2:["2+ Odds VIP",3000],vvip:["Special VVIP",10000],mid:["Midnight VIP",5000],combo:["All Combination",10000],aka:["AKATAMBULA 50+",20000],low2:["Odd 2 (Low Stake)",3000],low4:["Odd 4 (Low Stake)",5000],low10:["Odd 10 (Low Stake)",10000],low60:["Odd 60 (Low Stake)",20000]};
 const TARGETS={early:20,vip2:2.2,vvip:3,mid:3,combo:10,aka:50,low2:2,low4:4,low10:10,low60:60};
+const LIDS=new Set([39,40,41,42,43,140,141,135,136,78,79,80,61,62,88,89,94,95,203,204,144,179,180,218,207,119,103,113,106,345,210,197,2,3,848,1,6,253,262,71,72,128,239,98,292,188,307,308,288,233,200,332,570,276,567,705]);
 const SAFE={"1X & Over 1.5":0,"X2 & Over 1.5":0,"BTTS & Over 1.5":1,"1X & Under 3.5":2,"X2 & Under 3.5":2,"Home Win & Over 1.5":3,"Away Win & Over 1.5":3,"1X & BTTS":5,"X2 & BTTS":5,"Home Win & Under 3.5":6,"Away Win & Under 3.5":6,"BTTS & Under 4.5":7,"BTTS Yes":8,"Over 2.5":9,"Home Win & BTTS":11,"Away Win & BTTS":11,"BTTS & Over 2.5":12,"Home Win & Over 2.5":13,"Away Win & Over 2.5":13};
 function pickM(m,minP,lo,hi,mk){
 let pool=m.pred.mkts.filter(x=>x.prob>=minP&&x.odd>=lo&&x.odd<=hi&&x.name!="Draw");
@@ -25,6 +27,7 @@ let sb=b.prob-(SAFE[b.name]??10)+(b.name.includes("&")?12:-8)-((mk&&mk[b.name])|
 return sb-sa})[0]}
 const pad=n=>String(n).padStart(2,"0"),ld=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()),dayStr=o=>{let d=new Date();d.setDate(d.getDate()+o);return ld(d)},fmt=o=>{let d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())},dl=o=>["Today","Tomorrow","Next Tomorrow"][o]||("Day +"+o);
 function addDays(day,n){let d=new Date(+day.slice(0,4),+day.slice(4,6)-1,+day.slice(6,8));d.setDate(d.getDate()+n);return ld(d)}
+function dayOK(m,day){return m.day==day}
 function drawTabs(){tabs.innerHTML=[0,1,2].map(o=>`<button class="${dayOff==o&&mode=="day"&&cat!="aka"?"on":""}" onclick="setDay(${o})">${dl(o)}</button>`).join("")+[[2,"Odd 2 🔒"],[3,"Odd 3 ⭐"],[4,"Odd 4 ⭐"],[5,"Odd 5 👑"],[6,"Odd 6 👑"],[10,"Odd 10 👑"]].map(x=>`<button class="${oddT==x[0]&&!cat&&mode=="day"?"on":""}" onclick="setOdd(${x[0]})">${x[1]} - UGX ${PRICES[x[0]].toLocaleString()}</button>`).join("")+Object.keys(CATS).map(k=>`<button class="${cat==k?"on":""}" onclick="setCat('${k}')">${k=="aka"?"🧳 ":""}${CATS[k][0]} - UGX ${CATS[k][1].toLocaleString()}</button>`).join("")+`<button onclick="enableNotif()">🔔 Notifications</button><button onclick="setMode('live')">🔴 Live</button><button onclick="setMode('fin')">✅ Finished</button><button onclick="openHist()">📊 History + Accuracy</button><button onclick="setMode('premium')">⭐ Premium</button><button onclick="setMode('contact')">📞 Contact Us</button><button onclick="setMode('privacy')">🔒 Privacy</button><button onclick="setMode('settings')">⚙️ Settings</button><button onclick="owner()">🔑 Owner</button>`}
 async function enableNotif(){if(!("Notification" in window))return alert("Install ABEKO first.");let p=await Notification.requestPermission();if(p=="granted"){notify("🔥 ABEKO Notifications ON","Today's picks are ready");localStorage.notifDay=dayStr(0)}else alert("Tap Allow")}
 function notify(t,b){if(Notification.permission!="granted")return;if(navigator.serviceWorker?.ready)navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icon-192.png"})).catch(()=>new Notification(t,{body:b,icon:"icon-192.png"}));else new Notification(t,{body:b,icon:"icon-192.png"})}
@@ -54,45 +57,62 @@ if(i>=j&&i&&j)add("1X & BTTS",p);if(i<=j&&i&&j)add("X2 & BTTS",p);
 if(i&&j&&s>1.5)add("BTTS & Over 1.5",p)}
 let mk=(name,prob)=>({name,prob,odd:+(100/Math.max(5,prob)*1.05).toFixed(2)}),m=Object.keys(P).map(k=>mk(k,Math.round(P[k]*100)));
 return{...[...m].sort((x,y)=>y.prob-x.prob)[0],mkts:m}}
+function formRec(f){f=(f||"").slice(-5);let w=(f.match(/W/g)||[]).length,d=(f.match(/D/g)||[]).length,l=(f.match(/L/g)||[]).length;return{records:[{summary:(w||2)+"-"+d+"-"+(l||2)}]}}
+function applyPred(m,p){
+let base=ai(formRec(p.teams?.home?.last_5?.form),formRec(p.teams?.away?.last_5?.form));
+let pc=p.predictions?.percent||{},H=parseInt(pc.home)||0,D=parseInt(pc.draw)||0,A=parseInt(pc.away)||0;
+if(H+D+A>0){let over={"Home Win":H,"Draw":D,"Away Win":A,"1X":H+D,"X2":A+D,"12":H+A};
+base.mkts.forEach(x=>{if(over[x.name]!=null){x.prob=over[x.name];x.odd=+(100/Math.max(5,x.prob)*1.05).toFixed(2)}})}
+let uo=p.predictions?.under_over;
+if(uo){let line=Math.abs(parseFloat(uo)),isOver=String(uo).trim().startsWith("+");
+base.mkts.forEach(x=>{if(x.name==(isOver?"Over ":"Under ")+line){x.prob=Math.max(x.prob,68);x.odd=+(100/x.prob*1.05).toFixed(2)}})}
+let best=[...base.mkts].sort((a,b)=>b.prob-a.prob)[0];
+m.pred={...best,mkts:base.mkts,real:true};m.advice=p.predictions?.advice||""}
+async function enrich(o){
+let list=all.filter(m=>m.day==dayStr(o)).slice(0,12);
+for(let i=0;i<list.length;i+=4){
+await Promise.allSettled(list.slice(i,i+4).map(async m=>{
+let ck="pred_"+m.id,saved=localStorage[ck];
+if(saved){applyPred(m,JSON.parse(saved));return}
+let j=await(await fetch("https://v3.football.api-sports.io/predictions?fixture="+m.id,{headers:{"x-apisports-key":API_KEY}})).json();
+let p=j.response?.[0];if(p){try{localStorage[ck]=JSON.stringify(p)}catch(e){}applyPred(m,p)}}));
+render()}}
 async function getDay(o){
-let ck="espn_"+dayStr(o),cached=null;try{cached=JSON.parse(localStorage[ck]||"null")}catch(e){}
-if(cached&&cached.m.length&&Date.now()-cached.t<(o==0?10*60000:6*3600000))return cached.m;
-let j=await(await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates="+dayStr(o)+"&limit=1000")).json();
-let leagueMap={};(j.leagues||[]).forEach(l=>leagueMap[l.id]=l.name);
-let ms=(j.events||[]).map(ev=>{
-let c=ev.competitions?.[0]||{},comps=c.competitors||[];
-let home=comps.find(x=>x.homeAway=="home")||comps[0]||{},away=comps.find(x=>x.homeAway=="away")||comps[1]||{};
-let state=ev.status?.type?.state||c.status?.type?.state||"pre";
-return{id:ev.id,league:leagueMap[ev.league?.id]||ev.season?.slug||"Football",time:ev.date,day:dayStr(o),
-home:home.team?.displayName||"Home",away:away.team?.displayName||"Away",
-hl:home.team?.logo||"",al:away.team?.logo||"",
-hs:+home.score||0,as:+away.score||0,state,
-pred:ai(home,away)}}).filter(m=>m.home!="Home");
+let ck="api2_"+dayStr(o),cached=null;try{cached=JSON.parse(localStorage[ck]||"null")}catch(e){}
+if(cached&&cached.m.length&&Date.now()-cached.t<(o==0?30*60000:12*3600000))return cached.m;
+let r=await fetch("https://v3.football.api-sports.io/fixtures?date="+fmt(o)+"&timezone=Africa/Kampala",{headers:{"x-apisports-key":API_KEY}});
+let j=await r.json();
+if(j.errors&&Object.keys(j.errors).length){apiErr="limit";return cached?cached.m:[]}
+let ms=(j.response||[]).sort((a,b)=>(LIDS.has(b.league.id)?1:0)-(LIDS.has(a.league.id)?1:0)).map(x=>{
+let s=x.fixture.status.short,state=["NS","TBD","PST"].includes(s)?"pre":["FT","AET","PEN","AWD","WO"].includes(s)?"post":"in";
+return{id:x.fixture.id,league:x.league.country+" - "+x.league.name,time:x.fixture.date,day:dayStr(o),home:x.teams.home.name,away:x.teams.away.name,hl:x.teams.home.logo||"",al:x.teams.away.logo||"",hs:x.goals.home||0,as:x.goals.away||0,state,pred:ai({records:[{summary:"5-2-3"}]},{records:[{summary:"3-2-5"}]})}});
 if(ms.length)try{localStorage[ck]=JSON.stringify({t:Date.now(),m:ms})}catch(e){}
 return ms}
 async function batch(days){for(let o of days){try{let ms=await getDay(o),seen=new Set(all.map(m=>m.id+m.day));
-all=all.concat(ms.filter(m=>seen.has(m.id+m.day)?false:(seen.add(m.id+m.day),true)))}catch(e){}
+all=all.concat(ms.filter(m=>seen.has(m.id+m.day)?false:(seen.add(m.id+m.day),true)))}catch(e){apiErr="limit"}
 lf.innerHTML='<option value="">All Leagues</option>'+[...new Set(all.map(m=>m.league))].sort().map(l=>"<option>"+l+"</option>").join("");render()}}
-async function load(){todayKey=dayStr(0);dayOff=0;loading=true;drawTabs();render();await batch([0,1,2]);loading=false;render();checkNotif();upd.textContent=fmt(0)}
+async function load(){todayKey=dayStr(0);dayOff=0;loading=true;drawTabs();render();await batch([0,1]);loading=false;render();checkNotif();await enrich(0);upd.textContent=fmt(0)}
 setInterval(()=>{if(dayStr(0)!=todayKey){all=[];dayOff=0;akaLoaded=false;histLoaded=false;load()}},60000);
 function check1(t,h,a){let s=h+a;let r={"Home Win":h>a,"Draw":h==a,"Away Win":a>h,"1X":h>=a,"X2":a>=h,"12":h!=a,"BTTS Yes":h>0&&a>0,"BTTS No":!h||!a}[t];return r!==undefined?r:t.startsWith("Over")?s>+t.split(" ")[1]:s<+t.split(" ")[1]}
 function check(t,h,a){return t.split(" & ").every(x=>check1(x,h,a))}
-function card(m,p,locked){p=p||m.pred;let st=m.state=="in"?"🔴 Live":m.state!="post"?"Pending":check(p.name,m.hs,m.as)?'<span class="won">Won ✅</span>':'<span class="lost">Lost ❌</span>';return `<div class="card"><div class="top"><div class="league">${m.league}</div><b>⚽ ${new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</b></div><div class="teams"><div class="team">${m.hl?`<img src="${m.hl}">`:""}<span>${m.home}</span></div><div>vs</div><div class="team away"><span>${m.away}</span>${m.al?`<img src="${m.al}">`:""}</div></div><div class="${locked?"lock":""}"><div class="bot"><div><small>Pick</small><div class="pick">${locked?"🔒":p.name}</div></div><div><small>Status</small>${st}</div><div><small>Score</small><b>${m.state=="pre"?"- : -":m.hs+" : "+m.as}</b></div><div><small>Odds</small><div class="odds">${locked?"🔒":p.odd.toFixed(2)}</div></div></div></div></div>`}
-function acc(t,day,ex,filter,minP){t=t*1.15;let pool=all.filter(m=>m.day==day&&!ex.has(m.id)&&(!filter||filter(m))).sort((a,b)=>b.pred.prob-a.pred.prob),picks=[],total=1,used=new Set(),mk={};
+function card(m,p,locked){p=p||m.pred;let st=m.state=="in"?"🔴 Live":m.state!="post"?"Pending":check(p.name,m.hs,m.as)?'<span class="won">Won ✅</span>':'<span class="lost">Lost ❌</span>';return `<div class="card"><div class="top"><div class="league">${m.league}</div><b>⚽ ${new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</b></div><div class="teams"><div class="team">${m.hl?`<img src="${m.hl}">`:""}<span>${m.home}</span></div><div>vs</div><div class="team away"><span>${m.away}</span>${m.al?`<img src="${m.al}">`:""}</div></div><div class="${locked?"lock":""}"><div class="bot"><div><small>Pick ${m.pred.real?"⭐":""}</small><div class="pick">${locked?"🔒":p.name}</div></div><div><small>Status</small>${st}</div><div><small>Score</small><b>${m.state=="pre"?"- : -":m.hs+" : "+m.as}</b></div><div><small>Odds</small><div class="odds">${locked?"🔒":p.odd.toFixed(2)}</div></div></div></div></div>`}
+function acc(t,day,ex,filter,minP){t=t*1.15;let pool=all.filter(m=>dayOK(m,day)&&!ex.has(m.id)&&(!filter||filter(m))).sort((a,b)=>((b.pred.real?1000:0)+b.pred.prob)-((a.pred.real?1000:0)+a.pred.prob)),picks=[],total=1,used=new Set(),mk={};
 for(let m of pool){if(total*1.35>=t)break;let c=pickM(m,minP||58,1.25,1.85,mk);if(c){picks.push({m,c});used.add(m.id);mk[c.name]=(mk[c.name]||0)+1;total*=c.odd}}
 let need=t/total,best=null;for(let m of pool){if(used.has(m.id))continue;for(let c of m.pred.mkts){if(c.prob<50||c.odd<1.12||c.odd>2.40)continue;let score=Math.abs(c.odd-need)*3+(100-c.prob)/100-(c.name.includes("&")?0.3:0);if(!best||score<best.score)best={m,c,score}}}
 if(best&&need>1.08){picks.push(best);total*=best.c.odd;used.add(best.m.id)}
-if(total<t){let pool2=all.filter(m=>m.day==day&&!used.has(m.id)&&(!filter||filter(m))).sort((a,b)=>b.pred.prob-a.pred.prob);
-for(let m of pool2){if(total>=t)break;let c=pickM(m,52,1.20,1.95,mk);if(c){picks.push({m,c});used.add(m.id);mk[c.name]=(mk[c.name]||0)+1;total*=c.odd}}}
+if(total<t){
+let pool2=all.filter(m=>dayOK(m,day)&&!used.has(m.id)&&(!filter||filter(m))).sort((a,b)=>b.pred.prob-a.pred.prob);
+for(let m of pool2){if(total>=t)break;let c=pickM(m,52,1.20,1.95,mk);if(c){picks.push({m,c});used.add(m.id);mk[c.name]=(mk[c.name]||0)+1;total*=c.odd}}
+}
 return{picks,total:total.toFixed(2)}}
 function getFew(day,target,count){target=target*1.15;
 let per=Math.pow(target,1/count),cands=[];
-all.filter(m=>m.day==day).forEach(m=>{
+all.filter(m=>dayOK(m,day)).forEach(m=>{
 let pool=m.pred.mkts.filter(x=>x.odd>=per*0.85&&x.odd<=per*1.18&&x.name!="Draw");
 let combo=pool.filter(x=>x.name.includes("&"));
 let use=combo.length?combo:pool;
 let c=use.sort((a,b)=>(b.prob-(SAFE[b.name]||10)-Math.abs(Math.log(b.odd/per))*250)-(a.prob-(SAFE[a.name]||10)-Math.abs(Math.log(a.odd/per))*250))[0];
-if(c)cands.push({m,c,score:(SAFE[c.name]||10)-c.prob+Math.abs(Math.log(c.odd/per))*250})});
+if(c)cands.push({m,c,score:(SAFE[c.name]||10)-c.prob+Math.abs(Math.log(c.odd/per))*250-(m.pred.real?15:0)})});
 cands.sort((a,b)=>a.score-b.score);
 let picks=[],total=1,used=new Set(),mk={};
 for(let p of cands){if(picks.length>=count)break;if((mk[p.c.name]||0)>=2&&cands.length>count+3)continue;picks.push(p);used.add(p.m.id);mk[p.c.name]=(mk[p.c.name]||0)+1;total*=p.c.odd}
@@ -101,7 +121,7 @@ picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));
 return{picks,total:total.toFixed(2)}}
 function buildBig(days,target,minP,maxOdd){
 let picks=[],total=1,used=new Set(),mk={};
-let pool=all.filter(m=>days.includes(m.day)).sort((a,b)=>b.pred.prob-a.pred.prob);
+let pool=all.filter(m=>days.includes(m.day)).sort((a,b)=>(b.pred.real?1000:0)+b.pred.prob-((a.pred.real?1000:0)+a.pred.prob));
 for(let pass of[[minP,1.30,maxOdd],[52,1.20,1.95],[48,1.15,2.20]]){
 for(let m of pool){if(total>=target)break;if(used.has(m.id))continue;
 let c=pickM(m,pass[0],pass[1],pass[2],mk);
@@ -125,16 +145,16 @@ function histItems(){let items=[2,3,4,5,6,10].map(t=>({name:"Odd "+t,get:d=>getS
 Object.keys(CATS).forEach(k=>items.push({name:CATS[k][0],get:d=>getCat(d,k)}));return items}
 async function setDay(o){mode="day";dayOff=o;if(cat=="aka")cat="";render();if(!all.some(m=>m.day==dayStr(o))){loading=true;render();await batch([o]);loading=false;render()}}
 function setMode(m){mode=m;cat="";render()}function setOdd(t){mode="day";oddT=t;cat="";render()}
-async function setCat(c){mode="day";cat=c;render();if(c=="aka"&&!akaLoaded){akaLoaded=true;loading=true;render();await batch([3,4,5,6]);loading=false;render()}}
-async function openHist(){mode="hist";cat="";render();if(!histLoaded){histLoaded=true;let days=[];for(let o=-1;o>=-30&&dayStr(o)>=START;o--)days.push(o);if(days.length){loading=true;render();await batch(days);loading=false}render()}}
+async function setCat(c){mode="day";cat=c;render();if(c=="aka"&&!akaLoaded){akaLoaded=true;loading=true;render();await batch([2,3,4,5,6]);loading=false;render()}}
+async function openHist(){mode="hist";cat="";render();if(!histLoaded){histLoaded=true;let days=[];for(let o=-1;o>=-7&&dayStr(o)>=START;o--)days.push(o);if(days.length){loading=true;render();await batch(days);loading=false}render()}}
 function saveSet(){WA=sWA.value;localStorage.cfgWA=WA;Object.keys(PINS).forEach(k=>{PINS[k]=document.getElementById("pin_"+k).value;localStorage["pin"+k]=PINS[k]});if(sPIN.value)localStorage.cfgPIN=sPIN.value;alert("Saved");render()}
 function render(){drawTabs();
 if(mode=="contact"){app.innerHTML=`<div class="card" style="text-align:center"><h2>📞 Contact Us</h2><p><b>MR ABEKO YENUSU</b></p><p><b>+${WA}</b></p><button class="act pay" onclick="location.href='https://wa.me/${WA}'">💬 WhatsApp</button><button class="act" onclick="location.href='tel:+${WA}'">📞 Call</button></div>`;return}
 if(mode=="privacy"){app.innerHTML=`<div class="card"><h2>🔒 Privacy</h2><p>No account, no location. Saved on your phone only.</p><p><b>18+:</b> Predictions, not guaranteed.</p><button class="act" onclick="if(confirm('Clear?')){localStorage.clear();location.reload()}">🗑️ Clear My Data</button></div>`;return}
 if(mode=="settings"){app.innerHTML=isOwner?`<div class="card"><b>⚙️ Settings</b><label>WhatsApp</label><input id="sWA" value="${WA}">`+Object.keys(PINS).map(k=>`<label>PIN ${CATS[k]?CATS[k][0]:"Odd "+k}</label><input id="pin_${k}" value="${PINS[k]}">`).join("")+`<label>New Owner PIN</label><input id="sPIN"><button class="act pay" onclick="saveSet()">Save</button><hr><b>🔐 PIN Generator</b><label>Phone</label><input id="gPhone"><label>Category</label><select id="gCat">`+Object.keys(PINS).map(k=>`<option value="${k}">${CATS[k]?CATS[k][0]:"Odd "+k}</option>`).join("")+`</select><label>Amount</label><input id="gAmt" type="number"><button class="act" onclick="genPin()">Generate</button><div id="gOut"></div></div>`:`<div class="card">Owner only<button class="act" onclick="owner()">🔑 Owner Login</button></div>`;return}
-if(!all.length){app.innerHTML=loading?'<div class="card">⚽ Loading games...</div>':`<div class="card">⏳ Picks updating, try again shortly.<button class="act" onclick="load()">🔄 Retry</button></div>`;return}
+if(!all.length){app.innerHTML=loading?'<div class="card">⚽ Loading games...</div>':`<div class="card">⏳ Picks updating, try again shortly.<button class="act" onclick="location.href='https://wa.me/${WA}'">💬 WhatsApp WALTERS</button></div>`;return}
 if(mode=="hist"){allowPast=true;let items=histItems(),stats=items.map(()=>[0,0,0,0]),html="";
-for(let o=0;o>=-30&&dayStr(o)>=START;o--){html+=`<div class="date"><span>${fmt(o)}</span><span>History</span></div>`;
+for(let o=0;o>=-7&&dayStr(o)>=START;o--){html+=`<div class="date"><span>${fmt(o)}</span><span>History</span></div>`;
 items.forEach((it,idx)=>{let a=it.get(dayStr(o)),done=a.picks.filter(p=>p.m.state=="post"),won=done.filter(p=>check(p.c.name,p.m.hs,p.m.as)).length,lost=done.length-won;
 stats[idx][0]+=won;stats[idx][1]+=lost;if(a.picks.length&&done.length==a.picks.length){if(won==done.length)stats[idx][2]++;else stats[idx][3]++}
 html+=`<div class="card"><b>${it.name}</b> ${!a.picks.length?"No picks":lost?'<span class="lost">LOST ❌</span>':done.length==a.picks.length?'<span class="won">WON ✅</span>':"⏳ Pending"}<br>`+(a.picks.length?a.picks.map(p=>p.m.home+" vs "+p.m.away+"<br>"+(p.m.state!="post"?"⏳ Pending "+new Date(p.m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"<b>"+p.c.name+"</b> ("+p.c.odd+") "+p.m.hs+"-"+p.m.as+` <span class="${check(p.c.name,p.m.hs,p.m.as)?"won":"lost"}">${check(p.c.name,p.m.hs,p.m.as)?"Won ✅":"Lost ❌"}</span>`)).join("<hr>"):"No picks")+"</div>"+`<div class="total">${it.name} Total Odds: <b>${a.total}</b></div>`})}
