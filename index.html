@@ -56,22 +56,34 @@ function acc(t,day,ex,filter,minP){let pool=all.filter(m=>(m.state=="pre"||allow
 for(let m of pool){if(total*1.35>=t)break;let c=m.pred.mkts.filter(x=>x.prob>=(minP||62)&&x.odd>=1.25&&x.odd<=1.70).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});used.add(m.id);total*=c.odd}}
 let need=t/total,best=null;for(let m of pool){if(used.has(m.id))continue;for(let c of m.pred.mkts){if(c.prob<(t>=4?55:50)||c.odd<1.12||c.odd>2.40)continue;let score=Math.abs(c.odd-need)*3+(100-c.prob)/100;if(!best||score<best.score)best={m,c,score}}}
 if(best&&need>1.08){picks.push(best);total*=best.c.odd}return{picks,total:total.toFixed(2)}}
-function getFew(day,target,count){let per=Math.pow(target,1/count),cands=[];
-all.filter(m=>m.state=="pre"&&m.day==day).forEach(m=>{let c=m.pred.mkts.filter(x=>x.odd>=per*0.82&&x.odd<=per*1.25).sort((a,b)=>b.prob-a.prob)[0];if(c)cands.push({m,c,score:Math.abs(Math.log(c.odd/per))*100-c.prob})});
-cands.sort((a,b)=>a.score-b.score);let picks=cands.slice(0,count),total=1;picks.forEach(p=>total*=p.c.odd);
-picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));return{picks,total:total.toFixed(2)}}
-function getEarly(day){let pool=all.filter(m=>m.state=="pre"&&m.day==day).sort((a,b)=>new Date(a.time)-new Date(b.time)),picks=[],total=1;for(let m of pool){if(total>=20)break;let c=m.pred.mkts.filter(x=>x.prob>=62&&x.odd>=1.30&&x.odd<=1.75).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});total*=c.odd}}return{picks,total:total.toFixed(2)}}
+function getFew(day,target,count){
+let per=Math.pow(target,1/count),cands=[];
+const SAFE={"1X & Over 1.5":0,"X2 & Over 1.5":0,"1X & Under 3.5":2,"X2 & Under 3.5":2,"Home Win & Over 1.5":4,"Away Win & Over 1.5":4,"BTTS & Over 1.5":5,"Home Win & Under 3.5":6,"Away Win & Under 3.5":6,"1X & BTTS":8,"X2 & BTTS":8,"BTTS & Under 4.5":8,"Home Win & BTTS":14,"Away Win & BTTS":14,"BTTS & Over 2.5":15,"Home Win & Over 2.5":16,"Away Win & Over 2.5":16};
+all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day).forEach(m=>{
+let pool=m.pred.mkts.filter(x=>x.odd>=per*0.80&&x.odd<=per*1.30&&x.name!="Draw");
+let combo=pool.filter(x=>x.name.includes("&"));
+let use=per>=1.35&&combo.length?combo:pool;
+let c=use.sort((a,b)=>(b.prob-(SAFE[b.name]||10))-(a.prob-(SAFE[a.name]||10)))[0];
+if(c)cands.push({m,c,score:(SAFE[c.name]||10)-c.prob+Math.abs(Math.log(c.odd/per))*60})});
+cands.sort((a,b)=>a.score-b.score);
+let picks=cands.slice(0,count),total=1;
+picks.forEach(p=>total*=p.c.odd);
+picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));
+return{picks,total:total.toFixed(2)}}
+function getEarly(day){let pool=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day).sort((a,b)=>new Date(a.time)-new Date(b.time)),picks=[],total=1;for(let m of pool){if(total>=20)break;let c=m.pred.mkts.filter(x=>x.prob>=62&&x.odd>=1.30&&x.odd<=1.75).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});total*=c.odd}}return{picks,total:total.toFixed(2)}}
 function getAka(){let picks=[],total=1,used=new Set();for(let round=0;round<4&&total<50;round++){for(let o=0;o<7&&total<50;o++){let pool=all.filter(m=>m.state=="pre"&&m.day==dayStr(o)&&!used.has(m.id)).sort((a,b)=>b.pred.prob-a.pred.prob);for(let m of pool){let c=m.pred.mkts.filter(x=>x.prob>=65&&x.odd>=1.35&&x.odd<=1.65).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});used.add(m.id);total*=c.odd;break}}}}picks.sort((a,b)=>new Date(a.m.time)-new Date(b.m.time));return{picks,total:total.toFixed(2)}}
 function cashBox(a){let stake=+(localStorage.stake||1000),won=0,pend=0,lost=0,pendProb=1;a.picks.forEach(p=>{if(p.m.state=="post"){if(check(p.c.name,p.m.hs,p.m.as))won++;else lost++}else{pend++;pendProb*=p.c.prob/100}});let potential=Math.round(stake*a.total),cash=lost?0:Math.round(potential*pendProb*0.90);return `<div class="cash"><b>💰 CASH OUT</b><p>✅ ${won} ⏳ ${pend} ❌ ${lost}</p><label>Stake (UGX)</label><input type="number" value="${stake}" onchange="localStorage.stake=this.value;render()"><p>Potential: <b>UGX ${potential.toLocaleString()}</b></p><h2 style="color:#16a34a">Cash Out: UGX ${cash.toLocaleString()}</h2></div>`}
 function getSlip(t,day){let ex=new Set(),res;for(let c of[2,3,4,5,6,10]){let a=acc(c,day,ex,null,c>=4?68:62);a.picks.forEach(p=>ex.add(p.m.id));if(c==t)res=a}return res}
-function getCat(day){if(cat=="early")return getEarly(day);if(cat=="aka")return getAka();
-if(cat=="low2")return getFew(day,2,1);if(cat=="low4")return getFew(day,4,2);
-if(cat=="low10")return getFew(day,10,6);if(cat=="low60")return getFew(day,60,25);
-if(cat=="combo"){let ex=new Set(),picks=[],total=1;[2,3,4,5].forEach(t=>{let a=getSlip(t,day);a.picks.forEach(p=>{if(!ex.has(p.m.id)){ex.add(p.m.id);picks.push(p);total*=p.c.odd}})});return{picks,total:total.toFixed(2)}}
+function getCat(day,c){c=c||cat;if(c=="early")return getEarly(day);if(c=="aka")return getAka();
+if(c=="low2")return getFew(day,2,1);if(c=="low4")return getFew(day,4,2);
+if(c=="low10")return getFew(day,10,6);if(c=="low60")return getFew(day,60,25);
+if(c=="combo"){let ex=new Set(),picks=[],total=1;[2,3,4,5].forEach(t=>{let a=getSlip(t,day);a.picks.forEach(p=>{if(!ex.has(p.m.id)){ex.add(p.m.id);picks.push(p);total*=p.c.odd}})});return{picks,total:total.toFixed(2)}}
 let ex=new Set();getSlip(2,day).picks.forEach(p=>ex.add(p.m.id));
-if(cat=="vip2")return acc(2.2,day,ex);if(cat=="vvip")return acc(3,day,new Set(),null,70);
-if(cat=="mid")return acc(3,day,new Set(),m=>{let h=new Date(m.time).getHours();return h>=22||h<6});
+if(c=="vip2")return acc(2.2,day,ex);if(c=="vvip")return acc(3,day,new Set(),null,70);
+if(c=="mid")return acc(3,day,new Set(),m=>{let h=new Date(m.time).getHours();return h>=22||h<6});
 return acc(2,day,ex)}
+function histItems(){let items=[2,3,4,5,6,10].map(t=>({name:"Odd "+t,get:d=>getSlip(t,d)}));
+Object.keys(CATS).filter(k=>k!="aka").forEach(k=>items.push({name:CATS[k][0],get:d=>getCat(d,k)}));return items}
 function setDay(o){mode="day";dayOff=o;if(cat=="aka")cat="";render()}function setMode(m){mode=m;cat="";render()}function setOdd(t){mode="day";oddT=t;cat="";render()}
 async function setCat(c){mode="day";cat=c;render();if(c=="aka"&&!akaLoaded){akaLoaded=true;await batch([3,4,5,6]);render()}}
 async function openHist(){mode="hist";cat="";render();if(!histLoaded){histLoaded=true;let days=[];for(let o=-2;o>=-30&&dayStr(o)>=START;o--)days.push(o);if(days.length)await batch(days);render()}}
@@ -81,13 +93,13 @@ if(mode=="contact"){app.innerHTML=`<div class="card" style="text-align:center"><
 if(mode=="privacy"){app.innerHTML=`<div class="card"><h2>🔒 Privacy</h2><p>No account, no location. Saved on your phone only.</p><p><b>18+:</b> Predictions, not guaranteed.</p><button class="act" onclick="if(confirm('Clear?')){localStorage.clear();location.reload()}">🗑️ Clear My Data</button></div>`;return}
 if(mode=="settings"){app.innerHTML=isOwner?`<div class="card"><b>⚙️ Settings</b><label>WhatsApp</label><input id="sWA" value="${WA}">`+Object.keys(PINS).map(k=>`<label>PIN ${CATS[k]?CATS[k][0]:"Odd "+k}</label><input id="pin_${k}" value="${PINS[k]}">`).join("")+`<label>New Owner PIN</label><input id="sPIN"><button class="act pay" onclick="saveSet()">Save</button><hr><b>🔐 PIN Generator</b><label>Phone</label><input id="gPhone"><label>Category</label><select id="gCat">`+Object.keys(PINS).map(k=>`<option value="${k}">${CATS[k]?CATS[k][0]:"Odd "+k}</option>`).join("")+`</select><label>Amount</label><input id="gAmt" type="number"><button class="act" onclick="genPin()">Generate</button><div id="gOut"></div></div>`:`<div class="card">Owner only<button class="act" onclick="owner()">🔑 Owner Login</button></div>`;return}
 if(!all.length){app.innerHTML=loading?'<div class="card">⚽ Loading games...</div>':'<div class="card">No games loaded.<button class="act" onclick="load()">🔄 Retry</button></div>';return}
-if(mode=="hist"){allowPast=true;let stats={2:[0,0,0,0],4:[0,0,0,0],10:[0,0,0,0]},html="";
+if(mode=="hist"){allowPast=true;let items=histItems(),stats=items.map(()=>[0,0,0,0]),html="";
 for(let o=0;o>=-30&&dayStr(o)>=START;o--){html+=`<div class="date"><span>${fmt(o)}</span><span>History</span></div>`;
-[2,4,10].forEach(t=>{let a=getSlip(t,dayStr(o)),done=a.picks.filter(p=>p.m.state=="post"),won=done.filter(p=>check(p.c.name,p.m.hs,p.m.as)).length,lost=done.length-won;
-stats[t][0]+=won;stats[t][1]+=lost;if(a.picks.length&&done.length==a.picks.length){if(won==done.length)stats[t][2]++;else stats[t][3]++}
-html+=`<div class="card"><b>Odd ${t}</b> ${!a.picks.length?"No picks":lost?'<span class="lost">LOST ❌</span>':done.length==a.picks.length?'<span class="won">WON ✅</span>':"⏳ Pending"}<br>`+(a.picks.length?a.picks.map(p=>p.m.home+" vs "+p.m.away+"<br>"+(p.m.state!="post"?"🔒 Pick hidden until finished ⏳":"<b>"+p.c.name+"</b> ("+p.c.odd+") "+p.m.hs+"-"+p.m.as+` <span class="${check(p.c.name,p.m.hs,p.m.as)?"won":"lost"}">${check(p.c.name,p.m.hs,p.m.as)?"Won ✅":"Lost ❌"}</span>`)).join("<hr>"):"No picks")+"</div>"+`<div class="total">Total Odds: <b>${a.total}</b></div>`})}
+items.forEach((it,idx)=>{let a=it.get(dayStr(o)),done=a.picks.filter(p=>p.m.state=="post"),won=done.filter(p=>check(p.c.name,p.m.hs,p.m.as)).length,lost=done.length-won;
+stats[idx][0]+=won;stats[idx][1]+=lost;if(a.picks.length&&done.length==a.picks.length){if(won==done.length)stats[idx][2]++;else stats[idx][3]++}
+html+=`<div class="card"><b>${it.name}</b> ${!a.picks.length?"No picks":lost?'<span class="lost">LOST ❌</span>':done.length==a.picks.length?'<span class="won">WON ✅</span>':"⏳ Pending"}<br>`+(a.picks.length?a.picks.map(p=>p.m.home+" vs "+p.m.away+"<br>"+(p.m.state!="post"?"🔒 Pick hidden until finished ⏳":"<b>"+p.c.name+"</b> ("+p.c.odd+") "+p.m.hs+"-"+p.m.as+` <span class="${check(p.c.name,p.m.hs,p.m.as)?"won":"lost"}">${check(p.c.name,p.m.hs,p.m.as)?"Won ✅":"Lost ❌"}</span>`)).join("<hr>"):"No picks")+"</div>"+`<div class="total">Total Odds: <b>${a.total}</b></div>`})}
 allowPast=false;
-app.innerHTML=`<div class="card"><h3 style="text-align:center">📊 ABEKO ACCURACY</h3><p style="text-align:center">Since 2027-01-01</p><div class="acc">`+[2,4,10].map(t=>{let s=stats[t],pct=s[0]+s[1]?Math.round(s[0]/(s[0]+s[1])*100):0;return `<div>Odd ${t}<br><b>${s[0]+s[1]?pct+"%":"-"}</b><br>✅ ${s[0]} ❌ ${s[1]}<br><small>Slips Won ${s[2]} Lost ${s[3]}</small></div>`}).join("")+"</div></div>"+html;return}
+app.innerHTML=`<div class="card"><h3 style="text-align:center">📊 ABEKO ACCURACY</h3><p style="text-align:center">Since 2027-01-01</p><div class="acc">`+items.map((it,idx)=>{let s=stats[idx],pct=s[0]+s[1]?Math.round(s[0]/(s[0]+s[1])*100):0;return `<div>${it.name}<br><b>${s[0]+s[1]?pct+"%":"-"}</b><br>✅ ${s[0]} ❌ ${s[1]}<br><small>Slips Won ${s[2]} Lost ${s[3]}</small></div>`}).join("")+"</div></div>"+html;return}
 if(mode=="premium"){app.innerHTML=[2,3,4,5,6,10].map(t=>{let a=getSlip(t,dayStr(dayOff));return `<div class="card"><b>Odd ${t}</b><p>${a.picks.map(p=>p.m.home+" vs "+p.m.away).join("<br>")}</p><button class="act" onclick="setOdd(${t})">View</button></div>`}).join("");return}
 if(mode=="day"){let a=cat?getCat(dayStr(dayOff)):getSlip(oddT,dayStr(dayOff)),name=cat?CATS[cat][0]:"Odd "+oddT,locked=!unlocked(key()),isAka=cat=="aka";slip="🔥 MR ABEKO YENUSU"+NL+name+" Total "+a.total+(locked?NL+"Pay WhatsApp: "+WA:NL+NL+a.picks.map((p,i)=>(i+1)+". "+p.m.home+" vs "+p.m.away+NL+p.c.name+" ("+p.c.odd+")").join(NL+NL));
 app.innerHTML=`<div class="date"><span>${fmt(dayOff)}</span><span>${name} ${locked?"🔒":"🔓"}</span></div>`+(loading?'<div class="card">⚽ Loading more games...</div>':"")+(a.picks.length?a.picks.map(p=>card(p.m,p.c,locked)).join(""):'<div class="card">No picks yet. Tap Tomorrow.</div>')+(isAka&&!locked&&a.picks.length?cashBox(a):"")+`<div class="total">Total Odds: <b>${a.total}</b><button class="act" onclick="location.href='https://wa.me/?text='+encodeURIComponent(slip)">Share</button>`+(locked?`<button class="act pay" onclick="location.href='https://wa.me/${WA}?text='+encodeURIComponent('Hello WALTERS, I want ${name} PIN')">Pay via WhatsApp</button><button class="act" onclick="unlock()">🔐 Enter PIN</button>`:"")+"</div>";return}
