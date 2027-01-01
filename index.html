@@ -8,7 +8,7 @@
 <button class="wa" onclick="location.href='https://wa.me/'+WA">💬</button>
 <div class="nav"><button onclick="setOdd(2)"><span>🔒</span>ODD 2</button><button onclick="setCat('early')"><span>⚡</span>EARLY 20</button><button onclick="setCat('aka')"><span>🧳</span>AKATAMBULA</button><button onclick="setMode('contact')"><span>📞</span>CONTACT</button></div>
 <script>
-const API_KEY="1011fe2115ab8f80410ad2148de7fa4f";
+const API_KEY="7c6315b537ab26a59a1949c4323d971a";
 const NL=String.fromCharCode(10),START="20270101";let WA=localStorage.cfgWA||"256752077397";
 let PINS={2:localStorage.pin2||"2002",3:localStorage.pin3||"3103",4:localStorage.pin4||"4104",5:localStorage.pin5||"5105",6:localStorage.pin6||"6106",10:localStorage.pin10||"1010",vip2:localStorage.pinvip2||"2202",vvip:localStorage.pinvvip||"7777",mid:localStorage.pinmid||"2400",combo:localStorage.pincombo||"9999",aka:localStorage.pinaka||"5050",early:localStorage.pinearly||"2020",low2:localStorage.pinlow2||"1202",low4:localStorage.pinlow4||"2404",low10:localStorage.pinlow10||"6010",low60:localStorage.pinlow60||"2560"},all=[],mode="day",dayOff=0,oddT=2,cat="",slip="",isOwner=sessionStorage.owner=="1",todayKey="",akaLoaded=false,histLoaded=false,allowPast=false,loading=true,apiErr="";
 const PRICES={2:2000,3:3000,4:4000,5:5000,6:6000,10:10000};
