@@ -69,9 +69,9 @@ base.mkts.forEach(x=>{if(x.name==(isOver?"Over ":"Under ")+line){x.prob=Math.max
 let best=[...base.mkts].sort((a,b)=>b.prob-a.prob)[0];
 m.pred={...best,mkts:base.mkts,real:true};m.advice=p.predictions?.advice||""}
 async function enrich(o){
-let list=all.filter(m=>m.day==dayStr(o)).slice(0,35);
-for(let i=0;i<list.length;i+=5){
-await Promise.allSettled(list.slice(i,i+5).map(async m=>{
+let list=all.filter(m=>m.day==dayStr(o)).slice(0,12);
+for(let i=0;i<list.length;i+=4){
+await Promise.allSettled(list.slice(i,i+4).map(async m=>{
 let ck="pred_"+m.id,saved=localStorage[ck];
 if(saved){applyPred(m,JSON.parse(saved));return}
 let j=await(await fetch("https://v3.football.api-sports.io/predictions?fixture="+m.id,{headers:{"x-apisports-key":API_KEY}})).json();
@@ -79,19 +79,19 @@ let p=j.response?.[0];if(p){try{localStorage[ck]=JSON.stringify(p)}catch(e){}app
 render()}}
 async function getDay(o){
 let ck="api2_"+dayStr(o),cached=null;try{cached=JSON.parse(localStorage[ck]||"null")}catch(e){}
-if(cached&&cached.m.length&&Date.now()-cached.t<(o==0?15*60000:12*3600000))return cached.m;
+if(cached&&cached.m.length&&Date.now()-cached.t<(o==0?30*60000:12*3600000))return cached.m;
 let r=await fetch("https://v3.football.api-sports.io/fixtures?date="+fmt(o)+"&timezone=Africa/Kampala",{headers:{"x-apisports-key":API_KEY}});
 let j=await r.json();
-if(j.errors&&Object.keys(j.errors).length){apiErr=JSON.stringify(j.errors);return[]}
+if(j.errors&&Object.keys(j.errors).length){apiErr="limit";return cached?cached.m:[]}
 let ms=(j.response||[]).sort((a,b)=>(LIDS.has(b.league.id)?1:0)-(LIDS.has(a.league.id)?1:0)).map(x=>{
 let s=x.fixture.status.short,state=["NS","TBD","PST"].includes(s)?"pre":["FT","AET","PEN","AWD","WO"].includes(s)?"post":"in";
 return{id:x.fixture.id,league:x.league.country+" - "+x.league.name,time:x.fixture.date,day:dayStr(o),home:x.teams.home.name,away:x.teams.away.name,hl:x.teams.home.logo||"",al:x.teams.away.logo||"",hs:x.goals.home||0,as:x.goals.away||0,state,pred:ai({records:[{summary:"5-2-3"}]},{records:[{summary:"3-2-5"}]})}});
 if(ms.length)try{localStorage[ck]=JSON.stringify({t:Date.now(),m:ms})}catch(e){}
 return ms}
 async function batch(days){for(let o of days){try{let ms=await getDay(o),seen=new Set(all.map(m=>m.id+m.day));
-all=all.concat(ms.filter(m=>seen.has(m.id+m.day)?false:(seen.add(m.id+m.day),true)))}catch(e){apiErr=e.message}
+all=all.concat(ms.filter(m=>seen.has(m.id+m.day)?false:(seen.add(m.id+m.day),true)))}catch(e){apiErr="limit"}
 lf.innerHTML='<option value="">All Leagues</option>'+[...new Set(all.map(m=>m.league))].sort().map(l=>"<option>"+l+"</option>").join("");render()}}
-async function load(){todayKey=dayStr(0);loading=true;drawTabs();render();await batch([0,1,2]);loading=false;render();checkNotif();await enrich(0);await batch([-1]);await enrich(1);upd.textContent=fmt(0)}
+async function load(){todayKey=dayStr(0);dayOff=0;loading=true;drawTabs();render();await batch([0,1]);loading=false;render();checkNotif();await enrich(0);upd.textContent=fmt(0)}
 setInterval(()=>{if(dayStr(0)!=todayKey){all=[];dayOff=0;akaLoaded=false;histLoaded=false;load()}},60000);
 function check1(t,h,a){let s=h+a;let r={"Home Win":h>a,"Draw":h==a,"Away Win":a>h,"1X":h>=a,"X2":a>=h,"12":h!=a,"BTTS Yes":h>0&&a>0,"BTTS No":!h||!a}[t];return r!==undefined?r:t.startsWith("Over")?s>+t.split(" ")[1]:s<+t.split(" ")[1]}
 function check(t,h,a){return t.split(" & ").every(x=>check1(x,h,a))}
@@ -143,25 +143,26 @@ if(c=="mid")return acc(3,day,new Set(),m=>{let h=new Date(m.time).getHours();ret
 return acc(2,day,ex)}
 function histItems(){let items=[2,3,4,5,6,10].map(t=>({name:"Odd "+t,get:d=>getSlip(t,d)}));
 Object.keys(CATS).forEach(k=>items.push({name:CATS[k][0],get:d=>getCat(d,k)}));return items}
-function setDay(o){mode="day";dayOff=o;if(cat=="aka")cat="";render()}function setMode(m){mode=m;cat="";render()}function setOdd(t){mode="day";oddT=t;cat="";render()}
-async function setCat(c){mode="day";cat=c;render();if(c=="aka"&&!akaLoaded){akaLoaded=true;await batch([3,4,5,6]);render()}}
-async function openHist(){mode="hist";cat="";render();if(!histLoaded){histLoaded=true;let days=[];for(let o=-2;o>=-30&&dayStr(o)>=START;o--)days.push(o);if(days.length)await batch(days);render()}}
+async function setDay(o){mode="day";dayOff=o;if(cat=="aka")cat="";render();if(!all.some(m=>m.day==dayStr(o))){loading=true;render();await batch([o]);loading=false;render()}}
+function setMode(m){mode=m;cat="";render()}function setOdd(t){mode="day";oddT=t;cat="";render()}
+async function setCat(c){mode="day";cat=c;render();if(c=="aka"&&!akaLoaded){akaLoaded=true;loading=true;render();await batch([2,3,4,5,6]);loading=false;render()}}
+async function openHist(){mode="hist";cat="";render();if(!histLoaded){histLoaded=true;let days=[];for(let o=-1;o>=-7&&dayStr(o)>=START;o--)days.push(o);if(days.length){loading=true;render();await batch(days);loading=false}render()}}
 function saveSet(){WA=sWA.value;localStorage.cfgWA=WA;Object.keys(PINS).forEach(k=>{PINS[k]=document.getElementById("pin_"+k).value;localStorage["pin"+k]=PINS[k]});if(sPIN.value)localStorage.cfgPIN=sPIN.value;alert("Saved");render()}
 function render(){drawTabs();
 if(mode=="contact"){app.innerHTML=`<div class="card" style="text-align:center"><h2>📞 Contact Us</h2><p><b>MR ABEKO YENUSU</b></p><p><b>+${WA}</b></p><button class="act pay" onclick="location.href='https://wa.me/${WA}'">💬 WhatsApp</button><button class="act" onclick="location.href='tel:+${WA}'">📞 Call</button></div>`;return}
 if(mode=="privacy"){app.innerHTML=`<div class="card"><h2>🔒 Privacy</h2><p>No account, no location. Saved on your phone only.</p><p><b>18+:</b> Predictions, not guaranteed.</p><button class="act" onclick="if(confirm('Clear?')){localStorage.clear();location.reload()}">🗑️ Clear My Data</button></div>`;return}
 if(mode=="settings"){app.innerHTML=isOwner?`<div class="card"><b>⚙️ Settings</b><label>WhatsApp</label><input id="sWA" value="${WA}">`+Object.keys(PINS).map(k=>`<label>PIN ${CATS[k]?CATS[k][0]:"Odd "+k}</label><input id="pin_${k}" value="${PINS[k]}">`).join("")+`<label>New Owner PIN</label><input id="sPIN"><button class="act pay" onclick="saveSet()">Save</button><hr><b>🔐 PIN Generator</b><label>Phone</label><input id="gPhone"><label>Category</label><select id="gCat">`+Object.keys(PINS).map(k=>`<option value="${k}">${CATS[k]?CATS[k][0]:"Odd "+k}</option>`).join("")+`</select><label>Amount</label><input id="gAmt" type="number"><button class="act" onclick="genPin()">Generate</button><div id="gOut"></div></div>`:`<div class="card">Owner only<button class="act" onclick="owner()">🔑 Owner Login</button></div>`;return}
-if(!all.length){app.innerHTML=loading?'<div class="card">⚽ Loading games from API-Football...</div>':`<div class="card">No games. ${apiErr?"API error: "+apiErr:"Check key pasted"}<button class="act" onclick="load()">🔄 Retry</button></div>`;return}
+if(!all.length){app.innerHTML=loading?'<div class="card">⚽ Loading games...</div>':`<div class="card">⏳ Picks updating, try again shortly.<button class="act" onclick="location.href='https://wa.me/${WA}'">💬 WhatsApp WALTERS</button></div>`;return}
 if(mode=="hist"){allowPast=true;let items=histItems(),stats=items.map(()=>[0,0,0,0]),html="";
-for(let o=0;o>=-30&&dayStr(o)>=START;o--){html+=`<div class="date"><span>${fmt(o)}</span><span>History</span></div>`;
+for(let o=0;o>=-7&&dayStr(o)>=START;o--){html+=`<div class="date"><span>${fmt(o)}</span><span>History</span></div>`;
 items.forEach((it,idx)=>{let a=it.get(dayStr(o)),done=a.picks.filter(p=>p.m.state=="post"),won=done.filter(p=>check(p.c.name,p.m.hs,p.m.as)).length,lost=done.length-won;
 stats[idx][0]+=won;stats[idx][1]+=lost;if(a.picks.length&&done.length==a.picks.length){if(won==done.length)stats[idx][2]++;else stats[idx][3]++}
 html+=`<div class="card"><b>${it.name}</b> ${!a.picks.length?"No picks":lost?'<span class="lost">LOST ❌</span>':done.length==a.picks.length?'<span class="won">WON ✅</span>':"⏳ Pending"}<br>`+(a.picks.length?a.picks.map(p=>p.m.home+" vs "+p.m.away+"<br>"+(p.m.state!="post"?"⏳ Pending "+new Date(p.m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"<b>"+p.c.name+"</b> ("+p.c.odd+") "+p.m.hs+"-"+p.m.as+` <span class="${check(p.c.name,p.m.hs,p.m.as)?"won":"lost"}">${check(p.c.name,p.m.hs,p.m.as)?"Won ✅":"Lost ❌"}</span>`)).join("<hr>"):"No picks")+"</div>"+`<div class="total">${it.name} Total Odds: <b>${a.total}</b></div>`})}
 allowPast=false;
-app.innerHTML=`<div class="card"><h3 style="text-align:center">📊 ABEKO ACCURACY</h3><p style="text-align:center">Since 2027-01-01</p><div class="acc">`+items.map((it,idx)=>{let s=stats[idx],pct=s[0]+s[1]?Math.round(s[0]/(s[0]+s[1])*100):0;return `<div>${it.name}<br><b>${s[0]+s[1]?pct+"%":"-"}</b><br>✅ ${s[0]} ❌ ${s[1]}<br><small>Slips Won ${s[2]} Lost ${s[3]}</small></div>`}).join("")+"</div></div>"+html;return}
+app.innerHTML=`<div class="card"><h3 style="text-align:center">📊 ABEKO ACCURACY</h3><p style="text-align:center">Since 2027-01-01</p><div class="acc">`+items.map((it,idx)=>{let s=stats[idx],pct=s[0]+s[1]?Math.round(s[0]/(s[0]+s[1])*100):0;return `<div>${it.name}<br><b>${s[0]+s[1]?pct+"%":"-"}</b><br>✅ ${s[0]} ❌ ${s[1]}<br><small>Slips Won ${s[2]} Lost ${s[3]}</small></div>`}).join("")+"</div></div>"+(loading?'<div class="card">⚽ Loading history...</div>':"")+html;return}
 if(mode=="premium"){app.innerHTML=[2,3,4,5,6,10].map(t=>{let a=getSlip(t,dayStr(dayOff));return `<div class="card"><b>Odd ${t} - UGX ${PRICES[t].toLocaleString()}</b><p>${a.picks.map(p=>p.m.home+" vs "+p.m.away).join("<br>")}</p><button class="act" onclick="setOdd(${t})">View</button></div>`}).join("")+Object.keys(CATS).map(k=>`<div class="card"><b>${CATS[k][0]} - UGX ${CATS[k][1].toLocaleString()}</b><button class="act" onclick="setCat('${k}')">View</button></div>`).join("");return}
 if(mode=="day"){let a=cat?getCat(dayStr(dayOff)):getSlip(oddT,dayStr(dayOff)),name=cat?CATS[cat][0]:"Odd "+oddT,price=cat?CATS[cat][1]:PRICES[oddT],target=cat?TARGETS[cat]:oddT,ready=+a.total>=target,locked=!unlocked(key()),isAka=cat=="aka";slip="🔥 MR ABEKO YENUSU"+NL+name+" Total "+a.total+NL+"Price UGX "+price.toLocaleString()+(locked?NL+"Pay WhatsApp: "+WA:NL+NL+a.picks.map((p,i)=>(i+1)+". "+p.m.home+" vs "+p.m.away+NL+p.c.name+" ("+p.c.odd+")").join(NL+NL));
-app.innerHTML=`<div class="date"><span>${fmt(dayOff)}</span><span>${name} - UGX ${price.toLocaleString()} ${locked?"🔒":"🔓"}</span></div>`+(loading?'<div class="card">⚽ Loading more games...</div>':"")+(!ready?`<div class="warn">⏳ ${name} is building. Total now ${a.total}, target ${target}+.<br>Not ready yet, do not pay.</div>`:"")+(a.picks.length?a.picks.map(p=>card(p.m,p.c,locked)).join(""):'<div class="card">No picks yet for this day.</div>')+(isAka&&ready&&!locked&&a.picks.length?cashBox(a):"")+`<div class="total">Total Odds: <b>${a.total}</b><br>Price: <b>UGX ${price.toLocaleString()}</b>`+(ready?`<button class="act" onclick="location.href='https://wa.me/?text='+encodeURIComponent(slip)">Share</button>`+(locked?`<button class="act pay" onclick="location.href='https://wa.me/${WA}?text='+encodeURIComponent('Hello WALTERS, I want ${name} UGX ${price} PIN')">Pay via WhatsApp</button><button class="act" onclick="unlock()">🔐 Enter PIN</button>`:""):`<button class="act" onclick="load()">🔄 Load More Games</button>`)+"</div>";return}
+app.innerHTML=`<div class="date"><span>${fmt(dayOff)}</span><span>${name} - UGX ${price.toLocaleString()} ${locked?"🔒":"🔓"}</span></div>`+(loading?'<div class="card">⚽ Loading games...</div>':"")+(!ready?`<div class="warn">⏳ ${name} is building. Total now ${a.total}, target ${target}+.<br>Not ready yet, do not pay.</div>`:"")+(a.picks.length?a.picks.map(p=>card(p.m,p.c,locked)).join(""):'<div class="card">No picks yet for this day.</div>')+(isAka&&ready&&!locked&&a.picks.length?cashBox(a):"")+`<div class="total">Total Odds: <b>${a.total}</b><br>Price: <b>UGX ${price.toLocaleString()}</b>`+(ready?`<button class="act" onclick="location.href='https://wa.me/?text='+encodeURIComponent(slip)">Share</button>`+(locked?`<button class="act pay" onclick="location.href='https://wa.me/${WA}?text='+encodeURIComponent('Hello WALTERS, I want ${name} UGX ${price} PIN')">Pay via WhatsApp</button><button class="act" onclick="unlock()">🔐 Enter PIN</button>`:""):"")+"</div>";return}
 let s=q.value.toLowerCase(),list=all.filter(m=>mode=="live"?m.state=="in":m.day==dayStr(dayOff)&&m.state=="post").filter(m=>(!lf.value||m.league==lf.value)&&(m.home+m.away+m.league).toLowerCase().includes(s));app.innerHTML=(mode=="fin"?`<div class="date"><span>${fmt(dayOff)} Finished</span><span>${list.length} games</span></div>`:"")+(list.length?list.slice(0,200).map(m=>card(m)).join(""):"No matches")}
 load();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
