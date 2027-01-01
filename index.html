@@ -86,7 +86,12 @@ function card(m,p,locked){p=p||m.pred;let st=m.state=="in"?"🔴 Live":m.state!=
 function acc(t,day,ex,filter,minP){t=t*1.15;let pool=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day&&!ex.has(m.id)&&(!filter||filter(m))).sort((a,b)=>(b.pred.real?1000:0)+b.pred.prob-((a.pred.real?1000:0)+a.pred.prob)),picks=[],total=1,used=new Set();
 for(let m of pool){if(total*1.35>=t)break;let c=m.pred.mkts.filter(x=>x.prob>=(minP||62)&&x.odd>=1.25&&x.odd<=1.70).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});used.add(m.id);total*=c.odd}}
 let need=t/total,best=null;for(let m of pool){if(used.has(m.id))continue;for(let c of m.pred.mkts){if(c.prob<(t>=4.6?55:50)||c.odd<1.12||c.odd>2.40)continue;let score=Math.abs(c.odd-need)*3+(100-c.prob)/100;if(!best||score<best.score)best={m,c,score}}}
-if(best&&need>1.08){picks.push(best);total*=best.c.odd}return{picks,total:total.toFixed(2)}}
+if(best&&need>1.08){picks.push(best);total*=best.c.odd;used.add(best.m.id)}
+if(total<t){
+let pool2=all.filter(m=>(m.state=="pre"||allowPast)&&m.day==day&&!used.has(m.id)&&(!filter||filter(m))).sort((a,b)=>b.pred.prob-a.pred.prob);
+for(let m of pool2){if(total>=t)break;let c=m.pred.mkts.filter(x=>x.prob>=55&&x.odd>=1.20&&x.odd<=1.90).sort((a,b)=>b.prob-a.prob)[0];if(c){picks.push({m,c});used.add(m.id);total*=c.odd}}
+}
+return{picks,total:total.toFixed(2)}}
 function getFew(day,target,count){target=target*1.15;
 let per=Math.pow(target,1/count),cands=[];
 const SAFE={"1X & Over 1.5":0,"X2 & Over 1.5":0,"1X & Under 3.5":2,"X2 & Under 3.5":2,"Home Win & Over 1.5":4,"Away Win & Over 1.5":4,"BTTS & Over 1.5":5,"Home Win & Under 3.5":6,"Away Win & Under 3.5":6,"1X & BTTS":8,"X2 & BTTS":8,"BTTS & Under 4.5":8,"Home Win & BTTS":14,"Away Win & BTTS":14,"BTTS & Over 2.5":15,"Home Win & Over 2.5":16,"Away Win & Over 2.5":16};
